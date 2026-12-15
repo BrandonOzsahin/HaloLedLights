@@ -55,7 +55,7 @@ h1{font-size:34px}
     <button class="big" id="btnPower" disabled>Power on/off</button>
   </div>
   <p class="muted" id="hint">Open this page in the Bluefy app. Safari can't use Bluetooth. Close Magic-LED first.</p>
-  <button class="link" id="btnAll">Controller not listed? Show all nearby devices</button>
+  <button class="link" id="btnAll">Too many devices? Only show LED controllers</button>
 </div>
 </header>
 
@@ -161,6 +161,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const store={get(k,d){try{const v=localStorage.getItem('sp105e.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('sp105e.'+k,JSON.stringify(v))}catch(e){}}};
 
+const SVC='0000ffe0-0000-1000-8000-00805f9b34fb',CHR='0000ffe1-0000-1000-8000-00805f9b34fb';
 const OP={hello:0xD5,status:0x10,power:0xAA,pixels:0x2D,order:0x3C,type:0x1C,anim:0x2C,color:0x1E,spUp:0x03,spDn:0x09,brUp:0x2A,brDn:0x28};
 const TYPES=['SM16703','TM1804','UCS1903','WS2811','WS2801','SK6812','SK6812 RGBW','LPD6803','LPD8806','APA102','APA105','TM1814','TM1914','TM1913','P9813','INK1003','DMX512','P943S','P9411','P9412','P9413','P9414','TX1812','TX1813','GS8206','GS8208','SK9822'];
 const ORDERS=['RGB','RBG','GRB','GBR','BRG','BGR'];
@@ -199,8 +200,8 @@ function setConn(t,ok){
 async function link(){
   setConn('Connecting…');
   const srv=await dev.gatt.connect();
-  const svc=await srv.getPrimaryService(0xffe0);
-  ch=await svc.getCharacteristic(0xffe1);
+  const svc=await srv.getPrimaryService(SVC);
+  ch=await svc.getCharacteristic(CHR);
   try{ch.oncharacteristicvaluechanged=onNote;await ch.startNotifications()}catch(e){log('Status updates unavailable: '+e.message)}
   setConn('Connected'+(dev.name?' to '+dev.name:''),true);
   hint('Connected. Changes apply right away.');
@@ -211,14 +212,15 @@ async function connect(all){
   if(!navigator.bluetooth){hint("This browser can't use Bluetooth. Open this page in the Bluefy app.");return}
   try{
     dev=await navigator.bluetooth.requestDevice(all
-      ?{acceptAllDevices:true,optionalServices:[0xffe0]}
-      :{filters:[{namePrefix:'SP'},{namePrefix:'Magic'},{services:[0xffe0]}],optionalServices:[0xffe0]});
+      ?{acceptAllDevices:true,optionalServices:[SVC]}
+      :{filters:[{namePrefix:'SP'},{namePrefix:'Magic'},{services:[SVC]}],optionalServices:[SVC]});
     dev.addEventListener('gattserverdisconnected',onDrop);
     want=true;
     await link();
   }catch(e){
-    if(e.name==='NotFoundError')hint('No controller picked. Make sure it has power and Magic-LED is closed.');
-    else{hint('Could not connect: '+e.message);setConn('Not connected')}
+    log(e.name+': '+e.message);
+    if(e.name==='NotFoundError')hint('No device picked. If the list was empty: allow Bluetooth for Bluefy in iPhone Settings, close Magic-LED, and check the controller has power.');
+    else{hint('Could not connect ('+e.name+'): '+e.message);setConn('Not connected')}
   }
 }
 
@@ -321,9 +323,9 @@ $('pick').value=S.color;
 /* events */
 $('btnConnect').onclick=()=>{
   if(ch&&dev){want=false;dev.gatt.disconnect();ch=null;setConn('Not connected');hint('Disconnected.');render()}
-  else connect(false);
+  else connect(true);
 };
-$('btnAll').onclick=()=>connect(true);
+$('btnAll').onclick=()=>connect(false);
 $('btnPower').onclick=()=>{send(OP.power);if(S.power!=null)S.power=!S.power;render();setTimeout(()=>send(OP.status),400)};
 $('sw').onclick=e=>{const b=e.target.closest('button');if(b){$('pick').value=b.dataset.c;setColor(b.dataset.c)}};
 $('btnPick').onclick=()=>setColor($('pick').value);
@@ -376,6 +378,7 @@ $('btnRaw').onclick=()=>{
 };
 
 if(!navigator.bluetooth)hint("This browser can't use Bluetooth. Open this page in the Bluefy app (Safari can't).");
+else if(navigator.bluetooth.getAvailability)navigator.bluetooth.getAvailability().then(ok=>{if(!ok)hint('Bluetooth looks off, or Bluefy is not allowed to use it. Check iPhone Settings > Bluefy > Bluetooth.')}).catch(()=>{});
 render();renderPresets();
 }
 </script>
