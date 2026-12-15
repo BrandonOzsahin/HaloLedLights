@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SP105E light controller</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d0e13;--panel:#171922;--line:#272a36;--ink:#f3f3f6;--mute:#a0a3b4;--led:#ff3d7f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Outfit,system-ui,sans-serif;line-height:1.05;margin:0;font-weight:700}
+h2{font-size:22px;margin-bottom:14px}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);padding:0 14px;cursor:pointer}
+input,select{min-height:44px;font-size:16px;border-radius:12px;border:1px solid var(--line);background:var(--panel);padding:0 12px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--led);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+section{padding:24px 0;border-top:1px solid var(--line)}
+.muted{color:var(--mute);font-size:14px;margin:10px 0 0}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grow{flex:1 1 160px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+<style>
+.hero{padding:22px 0 28px;background:radial-gradient(120% 90% at 50% 100%,color-mix(in srgb,var(--led) 24%,transparent),transparent 72%)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:34px}
+.pill{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
+.pill i{width:10px;height:10px;border-radius:50%;background:#555}
+.pill.on i{background:#3ddc84}
+.strip{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:6px;margin:28px 0 18px}
+.strip i{aspect-ratio:1;border-radius:50%;background:var(--led);box-shadow:0 0 14px var(--led);transition:background .3s,box-shadow .3s}
+.strip.off i{background:#2a2c36;box-shadow:none}
+.strip.fx i{background:#ff2a2a;box-shadow:0 0 14px #ff2a2a;animation:chase 2.4s linear infinite;animation-delay:calc(var(--n) * -.15s)}
+@keyframes chase{to{filter:hue-rotate(360deg)}}
+.now{font-size:16px;color:var(--mute);margin:0 0 16px}
+.now b{color:var(--ink);font-weight:600}
+.big{flex:1 1 140px;font-weight:600;font-size:17px;min-height:52px}
+.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.link{background:none;border:0;color:var(--mute);text-decoration:underline;padding:0;min-height:44px}
+</style>
+<div class="wrap">
+  <div class="top"><h1>Light controller</h1><span class="pill" id="conn"><i></i><span id="connTxt">Not connected</span></span></div>
+  <div class="strip off" id="strip"></div>
+  <p class="now" id="now">Connect to your SP105E to start.</p>
+  <div class="row">
+    <button class="big primary" id="btnConnect">Connect</button>
+    <button class="big" id="btnPower" disabled>Power on/off</button>
+  </div>
+  <p class="muted" id="hint">Open this page in the Bluefy app. Safari can't use Bluetooth. Close Magic-LED first.</p>
+  <button class="link" id="btnAll">Controller not listed? Show all nearby devices</button>
+</div>
+</header>
+
+<section>
+<style>
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:10px}
+.sw button{aspect-ratio:1;border-radius:50%;border:2px solid transparent;padding:0}
+.sw button.sel{border-color:var(--ink)}
+input[type=color]{width:64px;padding:4px}
+</style>
+<div class="wrap">
+  <h2>Color</h2>
+  <div class="sw" id="sw"></div>
+  <div class="row" style="margin-top:16px">
+    <label for="pick">Custom color</label>
+    <input type="color" id="pick" value="#ff3d7f">
+    <button id="btnPick">Set</button>
+  </div>
+</div>
+</section>
+
+<section>
+<style>
+.seg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.seg button{padding:0;font-weight:600}
+.seg button.sel{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+</style>
+<div class="wrap">
+  <h2>Brightness</h2>
+  <div class="seg" id="bri"></div>
+  <h2 style="margin-top:24px">Effect speed</h2>
+  <div class="seg" id="spd"></div>
+  <p class="muted">The SP105E has 7 steps for each. The page steps up or down until it reaches the one you tap.</p>
+</div>
+</section>
+
+<section>
+<style>
+.cur{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:16px}
+.cur .lbl{font-size:14px;color:var(--mute);margin:0 0 8px}
+.star{font-size:20px;min-width:48px}
+.star.on{color:#ffd23f}
+.tabs{display:flex;gap:8px;margin:0 0 12px}
+.tabs button.sel{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.fxg{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;max-height:460px;overflow-y:auto;padding:2px}
+.fxg button{text-align:start;display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:15px;padding:8px 12px}
+.fxg button span{overflow-wrap:anywhere}
+.fxg button b{color:#ffd23f;font-weight:400}
+.fxg button.on{border-color:var(--led);box-shadow:inset 0 0 0 1px var(--led)}
+</style>
+<div class="wrap">
+  <h2>Effects</h2>
+  <div class="cur" id="curBox">
+    <p class="lbl" id="curLbl">Tap an effect to play it. Then you can name it and star it.</p>
+    <div class="row">
+      <button id="btnPrev" aria-label="Previous effect">‹ Prev</button>
+      <input class="grow" id="fxName" placeholder="Name this effect" maxlength="40" disabled>
+      <button class="star" id="btnStar" aria-label="Favorite" disabled>☆</button>
+      <button id="btnNext" aria-label="Next effect">Next ›</button>
+    </div>
+  </div>
+  <div class="row" style="margin-bottom:12px"><input class="grow" id="fxq" type="search" placeholder="Search by name or number"></div>
+  <div class="tabs"><button id="tabAll" class="sel">All 201</button><button id="tabFav">Favorites</button></div>
+  <div class="fxg" id="fxGrid"></div>
+  <p class="muted">The controller doesn't report effect names, so they start as numbers. Names and favorites are saved on this phone.</p>
+</div>
+</section>
+
+<section>
+<style>
+.pl{display:grid;gap:8px;margin-top:14px}
+.pl div{display:flex;gap:8px;align-items:center}
+.pl .go{flex:1;text-align:start;display:flex;align-items:center;gap:10px}
+.pl .go i{width:18px;height:18px;border-radius:50%;flex:none}
+</style>
+<div class="wrap">
+  <h2>Presets</h2>
+  <div class="row"><input class="grow" id="psName" placeholder="Preset name, e.g. Movie night" maxlength="40"><button id="btnSave">Save current</button></div>
+  <div class="pl" id="pl"></div>
+  <p class="muted" id="psHint">A preset remembers the current effect or color, brightness and speed.</p>
+</div>
+</section>
+
+<section>
+<div class="wrap">
+  <h2>Strip setup</h2>
+  <div class="row"><label class="grow" for="selType">LED chip</label><select id="selType"></select><button data-set="type">Apply</button></div>
+  <div class="row" style="margin-top:10px"><label class="grow" for="selOrder">Color order</label><select id="selOrder"></select><button data-set="order">Apply</button></div>
+  <div class="row" style="margin-top:10px"><label class="grow" for="pix">Number of LEDs</label><input id="pix" type="number" min="1" max="2048" value="150" style="width:110px"><button data-set="pix">Apply</button></div>
+  <p class="muted">Only change these if colors look wrong or part of the strip stays dark. If red shows as green, try GRB.</p>
+  <details style="margin-top:18px">
+    <summary style="min-height:44px;cursor:pointer;color:var(--mute)">Advanced: raw commands and log</summary>
+    <div class="row" style="margin-top:10px"><input class="grow" id="raw" placeholder="38 00 00 00 10" style="font-family:ui-monospace,monospace"><button id="btnRaw">Send</button></div>
+    <pre id="log" style="font-size:13px;color:var(--mute);white-space:pre-wrap;max-height:220px;overflow:auto"></pre>
+  </details>
+</div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const store={get(k,d){try{const v=localStorage.getItem('sp105e.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('sp105e.'+k,JSON.stringify(v))}catch(e){}}};
+
+const OP={hello:0xD5,status:0x10,power:0xAA,pixels:0x2D,order:0x3C,type:0x1C,anim:0x2C,color:0x1E,spUp:0x03,spDn:0x09,brUp:0x2A,brDn:0x28};
+const TYPES=['SM16703','TM1804','UCS1903','WS2811','WS2801','SK6812','SK6812 RGBW','LPD6803','LPD8806','APA102','APA105','TM1814','TM1914','TM1913','P9813','INK1003','DMX512','P943S','P9411','P9412','P9413','P9414','TX1812','TX1813','GS8206','GS8208','SK9822'];
+const ORDERS=['RGB','RBG','GRB','GBR','BRG','BGR'];
+const SWATCHES=[['Red','#ff0000'],['Orange','#ff6a00'],['Amber','#ffb300'],['Yellow','#ffee00'],['Lime','#88ff00'],['Green','#00ff2a'],['Mint','#00ffaa'],['Cyan','#00e5ff'],['Blue','#0040ff'],['Violet','#7a00ff'],['Purple','#c000ff'],['Pink','#ff2a9d'],['Warm white','#ffb46b'],['White','#ffffff']];
+
+let names=store.get('names',{}),favs=store.get('favs',[]),presets=store.get('presets',[]);
+const S={power:null,mode:null,speed:null,bri:null,color:store.get('color','#ff3d7f'),type:null,order:null};
+let dev=null,ch=null,queue=Promise.resolve(),want=false,tab='all';
+
+const label=n=>names[n]||('Effect '+(n+1));
+const hex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join(' ');
+function log(t){const l=$('log');l.textContent=(t+'\n'+l.textContent).split('\n').slice(0,60).join('\n')}
+function hint(t){$('hint').textContent=t}
+
+function write(bytes){
+  queue=queue.then(async()=>{
+    if(!ch){hint('Not connected yet. Tap Connect first.');return}
+    try{
+      if(ch.properties&&ch.properties.writeWithoutResponse&&ch.writeValueWithoutResponse)await ch.writeValueWithoutResponse(bytes);
+      else await ch.writeValue(bytes);
+      log('→ '+hex(bytes));
+    }catch(e){log('Send failed: '+e.message)}
+    await sleep(130);
+  });
+  return queue;
+}
+const send=(op,a=0,b=0,c=0)=>write(new Uint8Array([0x38,a,b,c,op]));
+
+function setConn(t,ok){
+  $('connTxt').textContent=t;
+  $('conn').classList.toggle('on',!!ok);
+  $('btnPower').disabled=!ok;
+  $('btnConnect').textContent=ok?'Disconnect':'Connect';
+}
+
+async function link(){
+  setConn('Connecting…');
+  const srv=await dev.gatt.connect();
+  const svc=await srv.getPrimaryService(0xffe0);
+  ch=await svc.getCharacteristic(0xffe1);
+  try{ch.oncharacteristicvaluechanged=onNote;await ch.startNotifications()}catch(e){log('Status updates unavailable: '+e.message)}
+  setConn('Connected'+(dev.name?' to '+dev.name:''),true);
+  hint('Connected. Changes apply right away.');
+  send(OP.hello);send(OP.status);
+}
+
+async function connect(all){
+  if(!navigator.bluetooth){hint("This browser can't use Bluetooth. Open this page in the Bluefy app.");return}
+  try{
+    dev=await navigator.bluetooth.requestDevice(all
+      ?{acceptAllDevices:true,optionalServices:[0xffe0]}
+      :{filters:[{namePrefix:'SP'},{namePrefix:'Magic'},{services:[0xffe0]}],optionalServices:[0xffe0]});
+    dev.addEventListener('gattserverdisconnected',onDrop);
+    want=true;
+    await link();
+  }catch(e){
+    if(e.name==='NotFoundError')hint('No controller picked. Make sure it has power and Magic-LED is closed.');
+    else{hint('Could not connect: '+e.message);setConn('Not connected')}
+  }
+}
+
+async function onDrop(){
+  ch=null;
+  if(!want){setConn('Not connected');return}
+  for(let i=1;i<=6&&want;i++){
+    setConn('Reconnecting ('+i+' of 6)…');
+    await sleep(Math.min(700*i,4000));
+    try{await link();return}catch(e){log('Reconnect failed: '+e.message)}
+  }
+  setConn('Connection lost');
+  hint('Lost the controller. Move closer and tap Connect.');
+}
+
+function onNote(e){
+  const v=new Uint8Array(e.target.value.buffer);
+  log('← '+hex(v));
+  if(v.length>=6&&v[0]<=1&&v[2]<=6&&v[3]<=6&&v[4]<=26&&v[5]<=5){
+    S.power=v[0]===1;S.mode=v[1];S.speed=v[2];S.bri=v[3];S.type=v[4];S.order=v[5];
+    $('selType').value=S.type;$('selOrder').value=S.order;
+    render();
+  }
+}
+
+function toRgb(h){const n=parseInt(h.slice(1),16);return[n>>16&255,n>>8&255,n&255]}
+function setColor(h){
+  S.color=h;S.mode=0xC9;S.power=true;store.set('color',h);
+  const [r,g,b]=toRgb(h);send(OP.color,r,g,b);render();
+}
+function setEffect(n){
+  n=(n+201)%201;S.mode=n;S.power=true;send(OP.anim,n);render();
+}
+async function setLevel(kind,target){
+  const key=kind==='bri'?'bri':'speed';
+  if(S[key]==null){send(OP.status);await queue;await sleep(300)}
+  const cur=S[key]==null?(target>3?0:6):S[key];
+  const diff=target-cur;
+  const op=kind==='bri'?(diff>0?OP.brUp:OP.brDn):(diff>0?OP.spUp:OP.spDn);
+  const steps=S[key]==null?7:Math.abs(diff);
+  for(let i=0;i<steps;i++)send(op);
+  S[key]=target;render();
+  send(OP.status);
+}
+
+function render(){
+  const fx=S.mode!=null&&S.mode<=200;
+  const strip=$('strip');
+  strip.classList.toggle('off',S.power===false||S.power===null&&!ch);
+  strip.classList.toggle('fx',fx&&S.power!==false);
+  if(!fx)document.documentElement.style.setProperty('--led',S.mode===0xC9?S.color:'#ff3d7f');
+  let t;
+  if(S.power===false)t='Lights are <b>off</b>.';
+  else if(fx)t='Playing <b>'+esc(label(S.mode))+'</b>';
+  else if(S.mode===0xC9)t='Solid color <b>'+esc(S.color.toUpperCase())+'</b>';
+  else if(S.mode!=null)t='Fixed color';
+  else t=ch?'Connected.':'Connect to your SP105E to start.';
+  if(S.bri!=null&&S.power!==false)t+=' · Brightness '+(S.bri+1)+'/7 · Speed '+(S.speed+1)+'/7';
+  $('now').innerHTML=t;
+  seg('bri',S.bri);seg('spd',S.speed);
+  document.querySelectorAll('#sw button').forEach(b=>b.classList.toggle('sel',S.mode===0xC9&&b.dataset.c===S.color));
+  renderCur();renderFx();
+}
+function seg(id,val){$(id).innerHTML=[0,1,2,3,4,5,6].map(i=>`<button data-v="${i}" class="${i===val?'sel':''}" aria-pressed="${i===val}">${i+1}</button>`).join('')}
+
+function renderCur(){
+  const fx=S.mode!=null&&S.mode<=200;
+  $('fxName').disabled=!fx;$('btnStar').disabled=!fx;
+  if(fx){
+    $('curLbl').textContent='Now playing: effect '+(S.mode+1)+' of 201';
+    if(document.activeElement!==$('fxName'))$('fxName').value=names[S.mode]||'';
+    const on=favs.includes(S.mode);
+    $('btnStar').textContent=on?'★':'☆';$('btnStar').classList.toggle('on',on);
+    $('btnStar').setAttribute('aria-pressed',on);
+  }
+}
+function renderFx(){
+  const q=$('fxq').value.trim().toLowerCase();
+  const out=[];
+  for(let n=0;n<=200;n++){
+    if(tab==='fav'&&!favs.includes(n))continue;
+    if(q&&!label(n).toLowerCase().includes(q)&&String(n+1)!==q)continue;
+    out.push(n);
+  }
+  $('fxGrid').innerHTML=out.length?out.map(n=>`<button data-n="${n}" class="${n===S.mode?'on':''}"><span>${esc(label(n))}</span>${favs.includes(n)?'<b>★</b>':''}</button>`).join('')
+    :`<p class="muted">${tab==='fav'?'No favorites yet. Play an effect and tap the star.':'No effects match.'}</p>`;
+}
+function renderPresets(){
+  $('pl').innerHTML=presets.map((p,i)=>`<div><button class="go" data-i="${i}"><i style="background:${p.kind==='color'?esc(p.color):'conic-gradient(red,yellow,lime,cyan,blue,magenta,red)'}"></i>${esc(p.name)}</button><button data-del="${i}" aria-label="Delete ${esc(p.name)}">✕</button></div>`).join('');
+}
+
+/* build static parts */
+$('strip').innerHTML=Array.from({length:16},(_,i)=>`<i style="--n:${i}"></i>`).join('');
+$('sw').innerHTML=SWATCHES.map(([n,c])=>`<button data-c="${c}" style="background:${c}" aria-label="${n}" title="${n}"></button>`).join('');
+$('selType').innerHTML=TYPES.map((t,i)=>`<option value="${i}">${t}</option>`).join('');
+$('selType').value=9;
+$('selOrder').innerHTML=ORDERS.map((t,i)=>`<option value="${i}">${t}</option>`).join('');
+$('pick').value=S.color;
+
+/* events */
+$('btnConnect').onclick=()=>{
+  if(ch&&dev){want=false;dev.gatt.disconnect();ch=null;setConn('Not connected');hint('Disconnected.');render()}
+  else connect(false);
+};
+$('btnAll').onclick=()=>connect(true);
+$('btnPower').onclick=()=>{send(OP.power);if(S.power!=null)S.power=!S.power;render();setTimeout(()=>send(OP.status),400)};
+$('sw').onclick=e=>{const b=e.target.closest('button');if(b){$('pick').value=b.dataset.c;setColor(b.dataset.c)}};
+$('btnPick').onclick=()=>setColor($('pick').value);
+$('bri').onclick=e=>{const b=e.target.closest('button');if(b)setLevel('bri',+b.dataset.v)};
+$('spd').onclick=e=>{const b=e.target.closest('button');if(b)setLevel('spd',+b.dataset.v)};
+$('fxGrid').onclick=e=>{const b=e.target.closest('button');if(b)setEffect(+b.dataset.n)};
+$('btnPrev').onclick=()=>setEffect(S.mode!=null&&S.mode<=200?S.mode-1:200);
+$('btnNext').onclick=()=>setEffect(S.mode!=null&&S.mode<=200?S.mode+1:0);
+$('fxName').oninput=()=>{
+  const v=$('fxName').value.trim();
+  if(v)names[S.mode]=v;else delete names[S.mode];
+  store.set('names',names);renderFx();
+  $('now').innerHTML='Playing <b>'+esc(label(S.mode))+'</b>';
+};
+$('btnStar').onclick=()=>{
+  const i=favs.indexOf(S.mode);
+  if(i>=0)favs.splice(i,1);else favs.push(S.mode);
+  store.set('favs',favs);render();
+};
+$('fxq').oninput=renderFx;
+$('tabAll').onclick=()=>{tab='all';$('tabAll').classList.add('sel');$('tabFav').classList.remove('sel');renderFx()};
+$('tabFav').onclick=()=>{tab='fav';$('tabFav').classList.add('sel');$('tabAll').classList.remove('sel');renderFx()};
+$('btnSave').onclick=()=>{
+  if(S.mode==null){$('psHint').textContent='Pick an effect or color first, then save.';return}
+  const fx=S.mode<=200;
+  const name=$('psName').value.trim()||(fx?label(S.mode):'Color '+S.color.toUpperCase());
+  presets.push({name,kind:fx?'fx':'color',mode:fx?S.mode:null,color:S.color,bri:S.bri,spd:S.speed});
+  store.set('presets',presets);$('psName').value='';renderPresets();
+  $('psHint').textContent='Saved "'+name+'".';
+};
+$('pl').onclick=async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.del!=null){presets.splice(+b.dataset.del,1);store.set('presets',presets);renderPresets();return}
+  const p=presets[+b.dataset.i];if(!p)return;
+  if(p.kind==='fx')setEffect(p.mode);else{$('pick').value=p.color;setColor(p.color)}
+  if(p.bri!=null)await setLevel('bri',p.bri);
+  if(p.spd!=null)await setLevel('spd',p.spd);
+};
+document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{
+  const k=b.dataset.set;
+  if(k==='type')send(OP.type,+$('selType').value);
+  else if(k==='order')send(OP.order,+$('selOrder').value);
+  else{const n=Math.max(1,Math.min(2048,parseInt($('pix').value,10)||1));$('pix').value=n;send(OP.pixels,n>>8,n&255,0)}
+  setTimeout(()=>send(OP.status),300);
+});
+$('btnRaw').onclick=()=>{
+  const parts=$('raw').value.trim().split(/[\s,]+/).filter(Boolean).map(x=>parseInt(x,16));
+  if(!parts.length||parts.some(x=>isNaN(x)||x<0||x>255)){log('Raw: enter hex bytes like 38 00 00 00 10');return}
+  write(new Uint8Array(parts));
+};
+
+if(!navigator.bluetooth)hint("This browser can't use Bluetooth. Open this page in the Bluefy app (Safari can't).");
+render();renderPresets();
+}
+</script>
+</body>
+</html>
