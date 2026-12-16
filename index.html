@@ -142,10 +142,6 @@ input[type=color]{width:64px;padding:4px}
 <section>
 <div class="wrap">
   <h2>Strip setup</h2>
-  <div id="cal" style="background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:16px">
-    <p id="calTxt" style="margin:0 0 10px">Colors swapped, like red showing as blue? Run this 2-step fix and the page will set the right color order for your lights.</p>
-    <div class="row" id="calBtns"><button id="calStart">Start color fix</button></div>
-  </div>
   <div class="row"><label class="grow" for="selType">LED chip</label><select id="selType"></select><button data-set="type">Apply</button></div>
   <div class="row" style="margin-top:10px"><label class="grow" for="selOrder">Color order</label><select id="selOrder"></select><button data-set="order">Apply</button></div>
   <div class="row" style="margin-top:10px"><label class="grow" for="pix">Number of LEDs</label><input id="pix" type="number" min="1" max="2048" value="150" style="width:110px"><button data-set="pix">Apply</button></div>
@@ -381,32 +377,6 @@ $('btnRaw').onclick=()=>{
   write(new Uint8Array(parts));
 };
 
-let cal=null,calPrev=0;
-const DOT={R:'#ff2a2a',G:'#2adf4a',B:'#2a6bff'};
-function calAsk(step){
-  send(OP.color,...(step===0?[255,0,0]:[0,255,0]));
-  $('calTxt').textContent='Step '+(step+1)+' of 2: the page just sent '+(step===0?'RED':'GREEN')+'. What color are your lights showing?';
-  $('calBtns').innerHTML=['Red','Green','Blue'].map(n=>`<button data-seen="${n[0]}"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${DOT[n[0]]};margin-inline-end:8px"></span>${n}</button>`).join('')+'<button data-seen="x">Cancel</button>';
-}
-function calEnd(t){cal=null;$('calTxt').textContent=t;$('calBtns').innerHTML='<button id="calStart">Start color fix</button>'}
-$('cal').onclick=e=>{
-  const b=e.target.closest('button');if(!b)return;
-  if(b.id==='calStart'){
-    if(!ch){$('calTxt').textContent='Connect to your lights first, then tap Start.';return}
-    calPrev=S.order==null?0:S.order;cal=[];send(OP.order,0);calAsk(0);return;
-  }
-  const v=b.dataset.seen;if(!v||!cal)return;
-  if(v==='x'){send(OP.order,calPrev);calEnd('Cancelled. Your color order was left as it was.');return}
-  if(cal.includes(v)){$('calTxt').textContent='That color was already picked. Each step should show a different color. Which one do you see now?';return}
-  cal.push(v);
-  if(cal.length===1){calAsk(1);return}
-  const order=cal.join('')+['R','G','B'].find(x=>!cal.includes(x));
-  const idx=ORDERS.indexOf(order);
-  send(OP.order,idx);S.order=idx;$('selOrder').value=idx;
-  $('pick').value='#ff0000';setColor('#ff0000');
-  setTimeout(()=>send(OP.status),400);
-  calEnd('Fixed: your lights use '+order+' order. They should now be red, matching the page. Effects use the corrected colors too.');
-};
 if(!navigator.bluetooth)hint("This browser can't use Bluetooth. Open this page in the Bluefy app (Safari can't).");
 else if(navigator.bluetooth.getAvailability)navigator.bluetooth.getAvailability().then(ok=>{if(!ok)hint('Bluetooth looks off, or Bluefy is not allowed to use it. Check iPhone Settings > Bluefy > Bluetooth.')}).catch(()=>{});
 render();renderPresets();
