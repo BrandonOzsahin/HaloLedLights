@@ -204,6 +204,7 @@ async function link(){
   ch=await svc.getCharacteristic(CHR);
   try{ch.oncharacteristicvaluechanged=onNote;await ch.startNotifications()}catch(e){log('Status updates unavailable: '+e.message)}
   setConn('Connected'+(dev.name?' to '+dev.name:''),true);
+  S.power=true;render();
   hint('Connected. Changes apply right away.');
   send(OP.hello);send(OP.status);
 }
@@ -277,6 +278,7 @@ function render(){
   else if(fx)t='Playing <b>'+esc(label(S.mode))+'</b>';
   else if(S.mode===0xC9)t='Solid color <b>'+esc(S.color.toUpperCase())+'</b>';
   else if(S.mode!=null)t='Fixed color';
+  else if(S.power)t='Lights are <b>on</b>.';
   else t=ch?'Connected.':'Connect to your SP105E to start.';
   if(S.bri!=null&&S.power!==false)t+=' · Brightness '+(S.bri+1)+'/7 · Speed '+(S.speed+1)+'/7';
   $('now').innerHTML=t;
