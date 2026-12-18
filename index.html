@@ -51,11 +51,11 @@ h1{font-size:34px}
   <div class="strip off" id="strip"></div>
   <p class="now" id="now">Connect to your SP105E to start.</p>
   <div class="row">
-    <button class="big primary" id="btnConnect">Connect</button>
+    <button class="big primary" id="btnConnect">Connect to SP105E</button>
     <button class="big" id="btnPower" disabled>Power on/off</button>
   </div>
   <p class="muted" id="hint">Open this page in the Bluefy app. Safari can't use Bluetooth. Close Magic-LED first.</p>
-  <button class="link" id="btnAll">Too many devices? Only show LED controllers</button>
+  <button class="link" id="btnAll">SP105E not listed? Show all devices</button>
 </div>
 </header>
 
@@ -194,7 +194,7 @@ function setConn(t,ok){
   $('connTxt').textContent=t;
   $('conn').classList.toggle('on',!!ok);
   $('btnPower').disabled=!ok;
-  $('btnConnect').textContent=ok?'Disconnect':'Connect';
+  $('btnConnect').textContent=ok?'Disconnect':'Connect to SP105E';
 }
 
 async function link(){
@@ -214,8 +214,8 @@ async function connect(all){
   try{
     dev=await navigator.bluetooth.requestDevice(all
       ?{acceptAllDevices:true,optionalServices:[SVC]}
-      :{filters:[{namePrefix:'SP'},{namePrefix:'Magic'},{services:[SVC]}],optionalServices:[SVC]});
-    dev.addEventListener('gattserverdisconnected',onDrop);
+      :{filters:[{name:'SP105E'},{namePrefix:'SP10'}],optionalServices:[SVC]});
+    dev.ongattserverdisconnected=onDrop;
     want=true;
     await link();
   }catch(e){
@@ -325,9 +325,9 @@ $('pick').value=S.color;
 /* events */
 $('btnConnect').onclick=()=>{
   if(ch&&dev){want=false;dev.gatt.disconnect();ch=null;setConn('Not connected');hint('Disconnected.');render()}
-  else connect(true);
+  else connect(false);
 };
-$('btnAll').onclick=()=>connect(false);
+$('btnAll').onclick=()=>connect(true);
 $('btnPower').onclick=()=>{send(OP.power);if(S.power!=null)S.power=!S.power;render();setTimeout(()=>send(OP.status),400)};
 $('sw').onclick=e=>{const b=e.target.closest('button');if(b){$('pick').value=b.dataset.c;setColor(b.dataset.c)}};
 $('btnPick').onclick=()=>setColor($('pick').value);
@@ -382,6 +382,16 @@ $('btnRaw').onclick=()=>{
 if(!navigator.bluetooth)hint("This browser can't use Bluetooth. Open this page in the Bluefy app (Safari can't).");
 else if(navigator.bluetooth.getAvailability)navigator.bluetooth.getAvailability().then(ok=>{if(!ok)hint('Bluetooth looks off, or Bluefy is not allowed to use it. Check iPhone Settings > Bluefy > Bluetooth.')}).catch(()=>{});
 render();renderPresets();
+(async()=>{
+  if(!navigator.bluetooth||!navigator.bluetooth.getDevices)return;
+  try{
+    const d=(await navigator.bluetooth.getDevices()).find(x=>/^SP10/i.test(x.name||''));
+    if(!d)return;
+    dev=d;dev.ongattserverdisconnected=onDrop;want=true;
+    hint('Found your SP105E. Connecting…');
+    await link();
+  }catch(e){log('Auto-connect: '+e.message);want=false;ch=null;setConn('Not connected');hint('Tap Connect to SP105E.')}
+})();
 }
 </script>
 </body>
